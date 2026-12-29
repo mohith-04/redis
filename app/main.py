@@ -1,20 +1,33 @@
-import socket
-from app.session import Session
+import asyncio
 
-def main():
-    # You can use print statements as follows for debugging, they'll be visible when running tests.
-    print("Logs from your program will appear here!")
+from app.parser import RESPParser
+from app.serialiser import serialise
 
-    server_socket = socket.create_server(("localhost", 6379), reuse_port=True)
-    sessions = []
+store: dict[bytes, bytes] = {}
 
-    while True:
-        print(f"Waiting for client connection")
-        connection, client_address = server_socket.accept() # wait for client
-        print(f"Received connection from '{client_address}'")
-        s = Session(connection, client_address)
-        s.run()
-        sessions.append(s)   
+
+async def redis_connection(
+    reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+) -> None:
+    while data := await reader.read(1024):
+        parsed = RESPParser(data).parse()
+        match parsed[0].upper():
+            case b"ECHO":
+                writer.write(serialise(parsed[1]))
+            case b"PING":
+                writer.write(serialise("PONG"))
+            case b"SET":
+                store[parsed[1]] = parsed[2]
+                writer.write(serialise("OK"))
+            case b"GET":
+                writer.write(serialise(store.get(parsed[1])))
+
+
+async def main() -> None:
+    server_socket = await asyncio.start_server(redis_connection, "localhost", 6379)
+    async with server_socket:
+        await server_socket.serve_forever()
+
 
 if __name__ == "__main__":
-    main()
+    asyncio.new_event_loop().run_until_complete(main())
