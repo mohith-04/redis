@@ -67,6 +67,7 @@ class Parser:
             i += 1
 
         return False
+        #return i==len(value)
 
 
     def read_string_value(self):
@@ -103,10 +104,12 @@ class Parser:
                 return Exception(string)
 
             elif chr(self.current) == "+": # string
+                #self.move_forward()
                 string = self.read_string_value()
                 return string
 
             elif chr(self.current) == "-": # exception
+                #self.move_forward()
                 string = self.read_string_value()
                 return Exception(string)
 
